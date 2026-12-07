@@ -4,15 +4,33 @@ Discourse plugin for Mastodon mobile sign-in and Firebase push notifications.
 
 ## Update the plugin
 
-1. Replace the existing `discourse-mastodon-mobile-sso` plugin folder with this
-   version, or update the existing Git checkout to the desired revision. Keep
-   only one copy in the Discourse `plugins` folder.
-2. Make sure your deployment configuration also uses this version; otherwise a
-   rebuild may restore the old one. If adding it for the first time, clone
-   `https://github.com/sevthedev113/discourse-mastodon-mobile-sso.git` into the
-   Discourse `plugins` folder using your normal deployment configuration.
-3. Configure Firebase below, then rebuild Discourse using your normal deployment
-   process. Run database migrations and restart web and Sidekiq.
+First confirm how this plugin is installed in the Discourse `plugins` folder,
+then use **one** of the following methods.
+
+### Option A: Update an existing Git checkout
+
+If `plugins/discourse-mastodon-mobile-sso` is already a Git checkout of this
+repository, pull the latest `main` branch on the Discourse server:
+
+```bash
+cd /path/to/discourse/plugins/discourse-mastodon-mobile-sso
+git remote -v
+git pull origin main
+```
+
+Check that `git remote -v` points to
+`https://github.com/sevthedev113/discourse-mastodon-mobile-sso.git` before
+pulling. Replace `/path/to/discourse` with the actual Discourse installation
+path.
+
+### Option B: Replace a manually downloaded plugin folder
+
+If the plugin was installed by downloading or copying the files (not as a Git
+checkout), download the latest version of this repository and replace the
+existing `plugins/discourse-mastodon-mobile-sso` folder with the downloaded
+folder. Ensure the final path is exactly
+`plugins/discourse-mastodon-mobile-sso` (not a nested
+`discourse-mastodon-mobile-sso/discourse-mastodon-mobile-sso` folder).
 
 ## Firebase push notifications
 
@@ -28,5 +46,12 @@ Discourse plugin for Mastodon mobile sign-in and Firebase push notifications.
 
 4. Ensure Sidekiq can reach Google's OAuth and FCM endpoints.
 
-After deployment, check that the migration succeeded and both processes can
-read the key. Check Sidekiq logs for delivery errors.
+## Rebuild and restart
+
+After updating the plugin and setting up the Firebase key:
+
+1. Rebuild Discourse using your normal deployment process.
+2. Run database migrations.
+3. Restart Discourse web and Sidekiq.
+4. Check that the migration succeeded and both processes can read the key.
+   Check Sidekiq logs for delivery errors.
