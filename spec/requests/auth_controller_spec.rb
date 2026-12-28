@@ -52,6 +52,17 @@ RSpec.describe DiscourseMastodonMobileSso::AuthController do
     expect(response.status).to eq(401)
   end
 
+  it "starts a session from a verified Mastodon token without a prior CSRF token" do
+    ActionController::Base.allow_forgery_protection = true
+    authenticate
+    expect(response.status).to eq(200)
+    expect(session[:current_user_id]).to eq(
+      response.parsed_body.dig("user", "id")
+    )
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
   context "with a new user" do
     it "creates the user with the Mastodon-confirmed email and ignores the client email" do
       expect { authenticate(mail: "attacker@example.com") }.to change {
@@ -127,6 +138,40 @@ RSpec.describe DiscourseMastodonMobileSso::AuthController do
 
     before do
       Fabricate(:single_sign_on_record, user: user, external_id: "mastodon:109")
+    end
+
+    it "rechecks approval when a linked user becomes a moderator" do
+      user.update!(moderator: true)
+
+      authenticate
+
+      expect(response.status).to eq(409)
+      expect(response.parsed_body.dig("data", "code")).to eq(
+        "staff_not_allowlisted"
+      )
+      expect(session[:current_user_id]).to be_blank
+
+      SiteSetting.mastodon_sso_staff_email_allowlist = email
+      authenticate
+      expect(response.status).to eq(200)
+      expect(session[:current_user_id]).to eq(user.id)
+    end
+
+    it "requires a current confirmed email for linked staff" do
+      user.update!(admin: true)
+      SiteSetting.mastodon_sso_staff_email_allowlist = email
+      stub_request(:get, verify_url).to_return(
+        status: 200,
+        body: credentials.except(:source).to_json
+      )
+
+      authenticate
+
+      expect(response.status).to eq(409)
+      expect(response.parsed_body.dig("data", "code")).to eq(
+        "staff_not_allowlisted"
+      )
+      expect(session[:current_user_id]).to be_blank
     end
 
     it "logs in without needing an email from Mastodon" do
@@ -434,6 +479,37 @@ RSpec.describe DiscourseMastodonMobileSso::SyncController do
     sign_in(user)
     post "/mobile_sso/sync/profile.json",
          params: { access_token: "sync-token" }.merge(params)
+  end
+
+  context "with CSRF protection enabled" do
+    before do
+      sign_in(user)
+      ActionController::Base.allow_forgery_protection = true
+    end
+
+    after { ActionController::Base.allow_forgery_protection = false }
+
+    it "rejects profile updates without a session CSRF token" do
+      post "/mobile_sso/sync/profile.json",
+           params: {
+             access_token: "sync-token"
+           }
+      expect(response.status).to eq(403)
+      expect(response.body).to eq('["BAD CSRF"]')
+    end
+
+    it "accepts the session CSRF token sent by mobile" do
+      get "/session/csrf.json"
+      token = response.parsed_body.fetch("csrf")
+      post "/mobile_sso/sync/profile.json",
+           params: {
+             access_token: "sync-token"
+           },
+           headers: {
+             "X-CSRF-Token" => token
+           }
+      expect(response.status).to eq(200)
+    end
   end
 
   it "requires an access token" do

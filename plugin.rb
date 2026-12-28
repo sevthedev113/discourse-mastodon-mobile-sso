@@ -361,7 +361,14 @@ after_initialize do
       def find_or_link_user(external_id, mastodon_user, payload)
         # Returning users are matched by Mastodon id, never by email.
         sso_record = SingleSignOnRecord.find_by(external_id: external_id)
-        return sso_record.user if sso_record
+        if sso_record
+          linked_user = sso_record.user
+          if linked_user.staff? &&
+               !staff_email_allowed?(confirmed_email(mastodon_user))
+            return :staff_not_allowed
+          end
+          return linked_user
+        end
 
         # First sign-in: the email comes from Mastodon, never from the client.
         email = confirmed_email(mastodon_user)
@@ -458,7 +465,6 @@ after_initialize do
       include ProfileSync
 
       skip_before_action :check_xhr
-      skip_before_action :verify_authenticity_token, only: [:profile]
       before_action :apply_rate_limit, only: [:profile]
       before_action :ensure_logged_in, only: [:profile]
 
