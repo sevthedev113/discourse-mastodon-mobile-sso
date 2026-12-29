@@ -59,6 +59,62 @@ My country group**. Explicit choices are stored with the Discourse account.
 Opening the default group leaves membership up to the member. Changing the
 choice keeps existing memberships.
 
+## Restricted group membership pilot
+
+Deploy the plugin before releasing the mobile UI. The pilot is disabled by default.
+Configure it in Discourse admin settings using IDs from that server.
+
+1. Create a manual community group with **Who can see this group?** set to
+   public or signed-in users. Keep direct joining off. Assign at least one
+   owner and enable membership requests. Use the group for the intended private
+   category permissions only. Check for any other permissions or private spaces
+   attached to the group before enabling it in the app.
+2. Create a separate, admin-managed group for delegated reviewers. Turn off
+   self-join, membership requests, and automatic membership. Add the reviewers
+   as ordinary members. Choose accounts that cannot already edit membership
+   for the pilot group, and leave the reviewer group out of the private
+   category's access rules.
+3. Set `mastodon_mobile_restricted_group_id` to the community group ID and
+   `mastodon_mobile_restricted_group_reviewers_id` to the reviewer group ID.
+   In `mastodon_mobile_restricted_group_access`, describe everything granted
+   by joining, such as `the private mentoring forum and its chat channel.`
+   The app displays this text before a request or approval. Update it when
+   permissions change.
+
+For each additional community, repeat steps 1–2 and add an entry in
+`mastodon_mobile_restricted_groups`, for example:
+
+```json
+[
+  {"group_id": 21, "reviewers_id": 22, "access": "The private leadership forum and its chat channel."}
+]
+```
+
+Use the IDs from your deployment, do not repeat the legacy pilot ID, and do
+not list reviewer groups as joinable communities. Each entry has its own
+reviewer team. A moderator role alone does not grant mobile review access.
+
+Signed-in members find each group under **Groups → Private communities** and include a reason when
+requesting access. Discourse sends its usual private message to group owners,
+and delegated reviewers can read the reason in the mobile queue. Reviewers can
+approve or reject a pending request individually. Approval grants membership,
+which makes the protected categories available through their existing access
+rules without a second join step. Enable native **Automatically join users** on
+each intended chat channel to have Discourse also join eligible users when
+they are added to the group. This applies to all eligible users for that
+channel, not just mobile applicants. Approved requests send a Discourse membership notification. Decisions
+appear in the staff action log with the reviewer, group, request and applicant
+IDs. Approvals that add a member also appear in group history.
+
+On a test deployment, submit twice as a member and verify there is one pending
+request. As a reviewer, approve it and check that only the intended private
+category opens for that member. Reject a second request and verify its applicant
+still has no access. Remove a reviewer's delegation with a confirmation open
+and verify the write is denied. Check competing decisions from two reviewer
+accounts. Set `mastodon_mobile_restricted_group_id` to `0` and clear
+`mastodon_mobile_restricted_groups` to disable the mobile
+pilot. Existing requests can still be handled through Discourse web.
+
 ## Rebuild and restart
 
 After updating the plugin and setting up the Firebase key:

@@ -5,6 +5,8 @@
 # version: 0.3
 # authors: Severus
 
+Rails.application.config.filter_parameters << :membership_request_reason
+
 after_initialize do
   # ---------------------------------------------------------------------------
   # Mastodon is the source of truth for profile data.
@@ -570,9 +572,18 @@ after_initialize do
   require_relative "lib/country_groups_controller"
   register_user_custom_field_type(DiscourseMastodonMobileSso::CountryGroupsController::PREFERENCE, :integer)
   require_relative "lib/deleted_messages_controller"
+  require_relative "lib/restricted_group_membership"
+  require_relative "lib/restricted_groups_controller"
   require_relative "lib/native_push"
   require_relative "lib/native_push_events"
   PostAlerter.prepend(DiscourseMastodonMobileSso::NativePostAlerterExtension)
+
+  if defined?(::Chat::BasicUserSerializer)
+    add_to_serializer("Chat::BasicUser", :has_custom_avatar, include_condition: -> { object.is_a?(User) }) do
+      upload = object.uploaded_avatar
+      upload.present? && !upload.origin.to_s.match?(%r{/avatars/original/missing\.png(?:[?#]|\z)})
+    end
+  end
 
   on(:chat_message_created) do |message, *_args|
     DiscourseMastodonMobileSso::NativePushEvents.chat_reply(message)
@@ -592,6 +603,10 @@ after_initialize do
   end
 
   DiscourseMastodonMobileSso::Engine.routes.draw do
+    get "/restricted-group" => "restricted_groups#show"
+    post "/restricted-group/:group_id/requests" => "restricted_groups#create_request"
+    get "/restricted-group/:group_id/requests" => "restricted_groups#requests"
+    put "/restricted-group/:group_id/requests/:request_id" => "restricted_groups#decide"
     get "/country-group" => "country_groups#show"
     put "/country-group" => "country_groups#update"
     get "/channels/:channel_id/deleted-messages" => "deleted_messages#index"

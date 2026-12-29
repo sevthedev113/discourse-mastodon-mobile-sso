@@ -11,3 +11,15 @@ discourse_mastodon_mobile_sso:
     default: ""
     type: list
     list_type: simple
+  mastodon_mobile_restricted_group_id:
+    default: 0
+    min: 0
+  mastodon_mobile_restricted_group_reviewers_id:
+    default: 0
+    min: 0
+  mastodon_mobile_restricted_group_access:
+    default: ""
+    max_length: 500
+  mastodon_mobile_restricted_groups:
+    default: ""
+    max_length: 12000
