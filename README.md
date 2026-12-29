@@ -1,6 +1,48 @@
-# CAMFED Discourse Mobile SSO & Push
+# CAMFED Discourse Mobile SSO, Push and Moderation
 
-Discourse plugin for Mastodon mobile sign-in and Firebase push notifications.
+Discourse plugin for Mastodon mobile sign-in, Firebase push, country groups,
+private community requests and scoped moderation.
+
+## DevOps checklist: moderation phases 1–3
+
+1. Record the current plugin revision and site settings. Deploy the approved
+   plugin revision **before** releasing the mobile build. Keep the plugin in a
+   separate checkout from Discourse core. Include `lib/chat_reports_controller.rb`
+   and its request specs as well as the updated deleted-message controller.
+2. Confirm `mastodon_sso_host` points to the trusted HTTPS Mastodon origin.
+   Check `mastodon_sso_staff_email_allowlist` against the current confirmed
+   emails of intended staff. This permits mobile sign-in; it does not assign
+   roles. Removing an entry does not terminate an existing session.
+3. Rebuild, apply pending migrations and restart web and Sidekiq. The report
+   queue and channel picker use existing Discourse data; they add no migration.
+   The existing push-device migration is still required for push.
+4. In a **test environment**, run from the Discourse root:
+
+   ```bash
+   LOAD_PLUGINS=1 bundle exec rspec plugins/discourse-mastodon-mobile-sso/spec
+   ```
+
+5. **Phase 1:** Verify `chat_enabled`, `chat_allowed_groups` and the pin feature
+   `chat_pinned_messages` (an upcoming change in this checkout). Check
+   `chat_pinning_messages_allowed_groups`, `chat_message_flag_allowed_groups`,
+   `flag_post_allowed_groups` and `allow_flagging_staff`. Test channel and
+   personal mutes, pins, deletion and restoration. Personal mute now includes
+   active, approved members at trust level 0 on both web and mobile.
+6. **Phase 2:** Use the group setup below. Test approval, rejection and access
+   loss with different applicants and reviewers. Never copy group or channel
+   IDs between environments without checking them.
+7. **Phase 3:** Enable `mastodon_mobile_chat_review_enabled` in staging first.
+   Test the report checks below and repeat with a member, a moderator and an
+   admin. Verify logout, account switching, background/return and denied writes.
+   Hold production rollout if access or cache cleanup fails. Test iOS and
+   Android in both themes and English, French and Swahili.
+
+**Rollback:** Turn off `mastodon_mobile_chat_review_enabled` to stop mobile
+report reads and decisions. This does not disable native reporting, web review
+or deleted chat access. To roll back plugin code, coordinate with the mobile
+release, restore the previous compatible revision and rebuild/restart. Verify
+sign-in and web moderation. Rollback does not undo recorded decisions or group
+memberships. Do not log tokens, report content or private previews.
 
 ## Update the plugin
 
@@ -32,6 +74,50 @@ folder. Ensure the final path is exactly
 `plugins/discourse-mastodon-mobile-sso` (not a nested
 `discourse-mastodon-mobile-sso/discourse-mastodon-mobile-sso` folder).
 
+## Mobile report review: chat, topics and replies
+
+`mastodon_mobile_chat_review_enabled` defaults to off. Restart Discourse after
+updating the plugin. Test in staging before enabling it in production:
+
+```bash
+LOAD_PLUGINS=1 bundle exec rspec plugins/discourse-mastodon-mobile-sso/spec/requests/chat_reports_spec.rb
+```
+
+Use two private categories with different staff access. Verify scoped counts,
+redaction, revocation, concurrent decisions and the native review history.
+Staff must be able to chat, see the native review and moderate the actual
+category channel. This does not narrow existing staff access by country.
+Membership reviewers do not inherit moderation privileges.
+
+`GET /mobile_sso/chat-reports.json` accepts optional `channel_id` and
+`before_id`; `GET /mobile_sso/chat-reports/count.json` accepts `channel_id`.
+Pass `include_forum=true` to both list and count for the mixed main queue.
+Channel filters always select chat only. Forum items include `kind` (`topic`
+or `reply`), `topic_id` and `topic_title` instead of channel fields.
+List and detail responses include `author_username` from the reported content,
+not the identity of the person who reported it.
+`GET` and `PUT /mobile_sso/chat-reports/:id.json` require exactly one matching
+`channel_id` for chat or `topic_id` for forum posts.
+Send the integer `version` and an offered `decision` as JSON with session CSRF.
+Conflicts return 409. Only `agree_and_keep_message`, `disagree` and `ignore`
+are supported. Deleted content, DMs, private messages, whispers and approvals are excluded. Use web
+review for complex cases, including flags that triggered an author silence.
+Hidden forum posts are web-only for decisions. The mobile routes do not return
+written reports, reporter identities, staff notes or transcripts. Check that a
+second decision returns 409 and that the original reviewer remains in history.
+
+## Deleted chat review
+
+`GET /mobile_sso/deleted-message-channels.json` returns only IDs and titles for
+category channels with soft-deleted messages that the signed-in staff member
+can access. Select a channel to load previews via the existing
+`GET /mobile_sso/channels/:channel_id/deleted-messages.json` endpoint.
+Both routes require staff access and native chat permission. DMs are excluded.
+In **Groups → Manage groups → Review tools → Deleted messages**, select a
+channel and restore a test message using Discourse's native chat restore action.
+Verify the channel disappears after the last deleted message is restored.
+The picker is independent of the report review setting.
+
 ## Firebase push notifications
 
 1. Use the Firebase Admin SDK service-account JSON file we provide. 
@@ -44,7 +130,8 @@ folder. Ensure the final path is exactly
    DISCOURSE_FCM_CREDENTIALS=/secure/firebase-service-account.json
    ```
 
-4. Ensure Sidekiq can reach Google's OAuth and FCM endpoints.
+4. Ensure Sidekiq can reach Google's OAuth and FCM endpoints. Enable
+   `mastodon_mobile_push_enabled` only after the credentials are available.
 
 ## My Country Group
 
@@ -54,8 +141,8 @@ using an uppercase ISO country code and the chat channel ID, such as `KE:42`.
 Use the IDs from the deployment where the setting is configured.
 
 The mobile app shows the member’s profile country group by default if the
-channel is available to them. Members can change the group from **Settings →
-My country group**. Explicit choices are stored with the Discourse account.
+channel is available to them. Members can change the group from **Groups →
+Manage groups → Choose my country group**. Explicit choices are stored with the Discourse account.
 Opening the default group leaves membership up to the member. Changing the
 choice keeps existing memberships.
 
@@ -94,9 +181,10 @@ Use the IDs from your deployment, do not repeat the legacy pilot ID, and do
 not list reviewer groups as joinable communities. Each entry has its own
 reviewer team. A moderator role alone does not grant mobile review access.
 
-Signed-in members find each group under **Groups → Private communities** and include a reason when
+Signed-in members find each group under **Groups → Explore groups → Private communities** and include a reason when
 requesting access. Discourse sends its usual private message to group owners,
-and delegated reviewers can read the reason in the mobile queue. Reviewers can
+and delegated reviewers can read the reason under **Groups → Manage groups →
+Review tools → Review group requests**. Reviewers can
 approve or reject a pending request individually. Approval grants membership,
 which makes the protected categories available through their existing access
 rules without a second join step. Enable native **Automatically join users** on

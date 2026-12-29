@@ -6,11 +6,26 @@ module DiscourseMastodonMobileSso
 
     before_action :ensure_logged_in
     before_action :ensure_staff
+    before_action :authorize_chat
+
+    def channels
+      deleted = Chat::Message.with_deleted.where.not(deleted_at: nil)
+      channels =
+        Chat::Channel
+          .where(
+            id: deleted.select(:chat_channel_id),
+            chatable_type: "Category",
+            chatable_id: guardian.allowed_category_ids,
+          )
+          .includes(:chatable)
+          .filter_map do |channel|
+            next unless guardian.can_preview_chat_channel?(channel)
+            { id: channel.id, title: channel.title(current_user) }
+          end
+      render json: { channels: channels.sort_by { |channel| [channel[:title].downcase, channel[:id]] } }
+    end
 
     def index
-      unless SiteSetting.chat_enabled && guardian.can_chat?
-        raise Discourse::InvalidAccess
-      end
       channel = Chat::Channel.find_by(id: params.require(:channel_id))
       unless channel&.category_channel? &&
                guardian.can_preview_chat_channel?(channel)
@@ -54,11 +69,17 @@ module DiscourseMastodonMobileSso
             }
           end
 
-      response.headers["Cache-Control"] = "private, no-store"
       render json: {
                messages: messages,
                next_id: rows.size > PAGE_SIZE ? rows[PAGE_SIZE - 1].id : nil
              }
+    end
+
+    private
+
+    def authorize_chat
+      raise Discourse::InvalidAccess unless SiteSetting.chat_enabled && guardian.can_chat?
+      response.headers["Cache-Control"] = "private, no-store"
     end
   end
 end
