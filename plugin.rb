@@ -25,6 +25,12 @@ after_initialize do
         end
       end
 
+      # All signed-in members need personal notification controls before reaching TL1.
+      # Guardian#can_mute_user? still protects staff and prevents self-muting.
+      def can_mute_users?
+        super || (authenticated? && @user.active? && @user.approved?)
+      end
+
       def can_edit_email?(target_user)
         return false if mastodon_sso_linked?(target_user)
         super
@@ -561,6 +567,9 @@ after_initialize do
     end
   end
 
+  require_relative "lib/country_groups_controller"
+  register_user_custom_field_type(DiscourseMastodonMobileSso::CountryGroupsController::PREFERENCE, :integer)
+  require_relative "lib/deleted_messages_controller"
   require_relative "lib/native_push"
   require_relative "lib/native_push_events"
   PostAlerter.prepend(DiscourseMastodonMobileSso::NativePostAlerterExtension)
@@ -583,6 +592,9 @@ after_initialize do
   end
 
   DiscourseMastodonMobileSso::Engine.routes.draw do
+    get "/country-group" => "country_groups#show"
+    put "/country-group" => "country_groups#update"
+    get "/channels/:channel_id/deleted-messages" => "deleted_messages#index"
     post "/auth/mastodon" => "auth#authenticate"
     post "/sync/profile" => "sync#profile"
     post "/push/device" => "push_devices#register"

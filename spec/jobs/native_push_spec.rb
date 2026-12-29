@@ -39,7 +39,7 @@ RSpec.describe Jobs::MastodonMobilePush do
     expect(client).to have_received(:send).once.with(
       device,
       title: "CAMFED",
-      body: "#{post.user.display_name} mentioned you in Groups.",
+      body: "#{post.user.name} mentioned you in Groups.",
       data: {
         "source" => "discourse",
         "user_id" => user.id.to_s,
@@ -186,7 +186,7 @@ RSpec.describe Jobs::MastodonMobilePush do
     expect(client).to have_received(:send).with(
       device,
       title: "CAMFED",
-      body: "#{actor.display_name} reacted to your post in Groups.",
+      body: "#{actor.name} reacted to your post in Groups.",
       data: a_kind_of(Hash),
       event_key: a_kind_of(String)
     )
@@ -220,8 +220,8 @@ RSpec.describe Jobs::MastodonMobilePush do
   it "uses event-specific bodies without exposing excerpts or the Discourse site title" do
     SiteSetting.title = "Discourse"
     {
-      Notification.types[:replied] => "#{post.user.display_name} replied to your post in Groups.",
-      Notification.types[:reaction] => "#{post.user.display_name} reacted to your post in Groups.",
+      Notification.types[:replied] => "#{post.user.name} replied to your post in Groups.",
+      Notification.types[:reaction] => "#{post.user.name} reacted to your post in Groups.",
       Notification.types[:posted] => "You have new activity in Groups."
     }.each do |type, body|
       described_class.new.execute(user_id: user.id, payload: payload.merge(notification_type: type))

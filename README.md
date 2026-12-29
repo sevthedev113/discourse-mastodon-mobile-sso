@@ -46,6 +46,19 @@ folder. Ensure the final path is exactly
 
 4. Ensure Sidekiq can reach Google's OAuth and FCM endpoints.
 
+## My Country Group
+
+Create the country channels under the `country-group` category. In Discourse
+admin settings, add one entry per channel to `mastodon_mobile_country_groups`,
+using an uppercase ISO country code and the chat channel ID, such as `KE:42`.
+Use the IDs from the deployment where the setting is configured.
+
+The mobile app shows the member’s profile country group by default if the
+channel is available to them. Members can change the group from **Settings →
+My country group**. Explicit choices are stored with the Discourse account.
+Opening the default group leaves membership up to the member. Changing the
+choice keeps existing memberships.
+
 ## Rebuild and restart
 
 After updating the plugin and setting up the Firebase key:

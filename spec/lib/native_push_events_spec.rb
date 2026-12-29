@@ -50,7 +50,7 @@ RSpec.describe DiscourseMastodonMobileSso::NativePushEvents do
     expect(client).to have_received(:send).once.with(
       a_kind_of(DiscourseMastodonMobileSso::PushDevice),
       title: "CAMFED",
-      body: "#{actor.display_name} replied to your post in Groups.",
+      body: "#{actor.name} replied to your post in Groups.",
       data: hash_including("channel_id" => channel.id.to_s, "thread_message_id" => parent.id.to_s),
       event_key: a_kind_of(String)
     )
@@ -110,7 +110,7 @@ RSpec.describe DiscourseMastodonMobileSso::NativePushEvents do
     expect(client).to have_received(:send).twice.with(
       a_kind_of(DiscourseMastodonMobileSso::PushDevice),
       title: "CAMFED",
-      body: "#{actor.display_name} reacted to your post in Groups.",
+      body: "#{actor.name} reacted to your post in Groups.",
       data: hash_including("message_id" => parent.id.to_s),
       event_key: a_kind_of(String)
     )
@@ -155,7 +155,7 @@ RSpec.describe DiscourseMastodonMobileSso::NativePushEvents do
     toggle = ->(user) { DiscourseReactions::ReactionManager.new(reaction_value: "hugs", user: user, post: post).toggle! }
     expect { toggle.call(actor) }.to change { Jobs::MastodonMobilePush.jobs.size }.by(1)
     first = queued_args
-    other_actor = Fabricate(:user)
+    other_actor = Fabricate(:user, name: "Second reactor")
     expect { toggle.call(other_actor) }.to change { Jobs::MastodonMobilePush.jobs.size }.by(1)
     second = queued_args
     2.times do
@@ -166,7 +166,7 @@ RSpec.describe DiscourseMastodonMobileSso::NativePushEvents do
       expect(client).to have_received(:send).once.with(
         a_kind_of(DiscourseMastodonMobileSso::PushDevice),
         title: "CAMFED",
-        body: "#{reactor.display_name} reacted to your post in Groups.",
+        body: "#{reactor.name} reacted to your post in Groups.",
         data: hash_including("topic_id" => post.topic_id.to_s, "post_number" => post.post_number.to_s),
         event_key: a_kind_of(String)
       )

@@ -7,3 +7,7 @@ discourse_mastodon_mobile_sso:
     default: ""
     type: list
     list_type: simple
+  mastodon_mobile_country_groups:
+    default: ""
+    type: list
+    list_type: simple

@@ -9,3 +9,4 @@ en:
     mastodon_mobile_push_enabled: "Send native mobile push notifications using server-side Firebase credentials."
     mastodon_sso_host: "Base URL of the Mastodon server used for mobile SSO, for example https://mastodon.example.com"
     mastodon_sso_staff_email_allowlist: "Mastodon-confirmed emails that may sign in as an existing admin or moderator. Staff with any other email are never linked automatically."
+    mastodon_mobile_country_groups: "Country group mappings for CAMFED mobile. Enter each ISO two-letter country code and chat channel ID as a separate entry, for example KE:42."
