@@ -6,7 +6,7 @@ en:
     reply: "%{actor} replied to your post in Groups."
     reaction: "%{actor} reacted to your post in Groups."
   site_settings:
-    mastodon_mobile_group_discussions: "Group-only discussions: one channel ID:dedicated reader group ID:restricted category ID per entry. The reader roster follows eligible chat members. See plugin README."
+    mastodon_mobile_group_discussions: "Group-only discussions: one channel ID:dedicated reader group ID:restricted category ID per entry. The reader roster follows eligible chat members. See the web admin guide."
     mastodon_mobile_chat_review_enabled: "Enable scoped mobile review of reported chat messages, forum topics and replies for staff."
     mastodon_mobile_push_enabled: "Send native mobile push notifications using server-side Firebase credentials."
     mastodon_sso_host: "Base URL of the Mastodon server used for mobile SSO, for example https://mastodon.example.com"
@@ -15,4 +15,4 @@ en:
     mastodon_mobile_restricted_group_id: "Discourse group ID for the CAMFED mobile membership pilot. Set to 0 to disable the pilot."
     mastodon_mobile_restricted_group_reviewers_id: "Discourse group ID holding the designated CAMFED mobile membership reviewers."
     mastodon_mobile_restricted_group_access: "Member-facing description of everything membership grants. This text is visible before joining."
-    mastodon_mobile_restricted_groups: "Additional private communities as a JSON array of objects with group_id, reviewers_id and access. See the Mobile SSO plugin README."
+    mastodon_mobile_restricted_groups: "Additional private communities as a JSON array of objects with group_id, reviewers_id and access. See the web admin guide."
