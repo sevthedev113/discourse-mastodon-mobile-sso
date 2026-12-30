@@ -570,6 +570,8 @@ after_initialize do
   end
 
   require_relative "lib/country_groups_controller"
+  require_relative "lib/group_discussions"
+  require_relative "lib/group_discussions_controller"
   register_user_custom_field_type(DiscourseMastodonMobileSso::CountryGroupsController::PREFERENCE, :integer)
   require_relative "lib/deleted_messages_controller"
   require_relative "lib/chat_reports_controller"
@@ -580,6 +582,43 @@ after_initialize do
   PostAlerter.prepend(DiscourseMastodonMobileSso::NativePostAlerterExtension)
 
   if defined?(::Chat::BasicUserSerializer)
+    require_relative "lib/group_discussion_membership_sync_job"
+    Guardian.prepend(DiscourseMastodonMobileSso::GroupDiscussionAccess)
+
+    add_model_callback(::Chat::UserChatChannelMembership, :after_save) do
+      if saved_change_to_following? || previously_new_record?
+        DiscourseMastodonMobileSso::GroupDiscussions.sync(chat_channel_id, user_id: user_id)
+      end
+    end
+
+    add_model_callback(::Chat::UserChatChannelMembership, :after_destroy) do
+      DiscourseMastodonMobileSso::GroupDiscussions.sync(chat_channel_id, user_id: user_id)
+    end
+
+    add_model_callback(::Chat::Channel, :after_commit) do
+      if saved_change_to_status? || saved_change_to_deleted_at?
+        DiscourseMastodonMobileSso::GroupDiscussions.sync(id)
+      end
+    end
+
+    on(:site_setting_changed) do |name|
+      if %i[mastodon_mobile_group_discussions chat_enabled chat_allowed_groups].include?(name.to_sym)
+        DiscourseMastodonMobileSso::GroupDiscussions.sync_all
+      end
+    end
+
+    add_to_serializer("Chat::Channel", :group_discussions, include_condition: -> {
+      SiteSetting.mastodon_mobile_group_discussions.present? && scope&.user.present?
+    }) do
+      DiscourseMastodonMobileSso::GroupDiscussions.destination(object, scope)
+    end
+
+    add_to_serializer(:topic_view, :mobile_group_audience_name, include_condition: -> {
+      object.topic.category&.read_restricted? && SiteSetting.mastodon_mobile_group_discussions.present?
+    }) do
+      DiscourseMastodonMobileSso::GroupDiscussions.audience_name(object.topic.category_id)
+    end
+
     add_to_serializer("Chat::BasicUser", :has_custom_avatar, include_condition: -> { object.is_a?(User) }) do
       upload = object.uploaded_avatar
       upload.present? && !upload.origin.to_s.match?(%r{/avatars/original/missing\.png(?:[?#]|\z)})
@@ -604,6 +643,7 @@ after_initialize do
   end
 
   DiscourseMastodonMobileSso::Engine.routes.draw do
+    post "/channels/:channel_id/group-discussions" => "group_discussions#create"
     get "/restricted-group" => "restricted_groups#show"
     post "/restricted-group/:group_id/requests" => "restricted_groups#create_request"
     get "/restricted-group/:group_id/requests" => "restricted_groups#requests"

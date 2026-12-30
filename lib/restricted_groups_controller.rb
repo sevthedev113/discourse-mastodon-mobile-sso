@@ -77,11 +77,14 @@ module DiscourseMastodonMobileSso
 
     def serialize_group(group)
       return unless group
+      status = membership.status(group)
       {
         id: group.id,
         name: group.full_name.presence || group.name,
+        image_url: (group.flair_url if group.flair_type == :image),
         access_scope: membership.access_scope(group.id),
-        status: membership.status(group),
+        status: status,
+        channel_id: (membership.channel_id(group) if status == "member"),
         can_review: membership.can_review?(group),
       }
     end

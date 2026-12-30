@@ -46,6 +46,25 @@ module DiscourseMastodonMobileSso
       "unavailable"
     end
 
+    # Prefers the channel whose category is shared with the fewest other groups.
+    def channel_id(group)
+      return unless SiteSetting.chat_enabled
+
+      Chat::CategoryChannel
+        .where(
+          status: :open,
+          chatable_id:
+            Category.where(
+              id: group.category_groups.select(:category_id),
+              read_restricted: true
+            ).select(:id)
+        )
+        .includes(chatable: :category_groups)
+        .select { |channel| @guardian.can_join_chat_channel?(channel) }
+        .min_by { |channel| [channel.chatable.category_groups.size, channel.id] }
+        &.id
+    end
+
     def can_review?(group)
       return false unless eligible_user?(@guardian.user)
       return false if @guardian.can_edit_group?(group)

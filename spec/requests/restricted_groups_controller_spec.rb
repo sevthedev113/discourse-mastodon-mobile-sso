@@ -101,10 +101,45 @@ RSpec.describe DiscourseMastodonMobileSso::RestrictedGroupsController do
       expect(response.parsed_body["group"]).to eq(
         "id" => pilot.id,
         "name" => "Mentoring group",
+        "image_url" => nil,
         "access_scope" => "The private mentoring forum and chat.",
         "status" => "available",
+        "channel_id" => nil,
         "can_review" => false
       )
+    end
+
+    it "gives members, and only members, the community's own open chat" do
+      SiteSetting.chat_enabled = true
+      SiteSetting.chat_allowed_groups = Group::AUTO_GROUPS[:everyone].to_s
+      shared = Fabricate(:private_category_channel, group: pilot)
+      shared.chatable.category_groups.create!(
+        group: other_group,
+        permission_type: CategoryGroup.permission_types[:full]
+      )
+      closed = Fabricate(:private_category_channel, group: pilot)
+      closed.update!(status: :closed)
+      own = Fabricate(:private_category_channel, group: pilot)
+
+      sign_in(applicant)
+      get path
+      expect(response.parsed_body.dig("group", "channel_id")).to eq(nil)
+
+      pilot.add(applicant)
+      get path
+      expect(response.parsed_body.dig("group", "channel_id")).to eq(own.id)
+
+      SiteSetting.chat_enabled = false
+      get path
+      expect(response.parsed_body.dig("group", "channel_id")).to eq(nil)
+    end
+
+    it "returns the uploaded group image when one is configured" do
+      pilot.update!(flair_upload: Fabricate(:upload))
+      sign_in(applicant)
+      get path
+      expect(response.status).to eq(200)
+      expect(response.parsed_body.dig("group", "image_url")).to eq(pilot.flair_url)
     end
 
     it "hides disabled, non-discoverable, automatic and privileged groups" do
